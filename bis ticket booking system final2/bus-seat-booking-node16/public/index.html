@@ -1,0 +1,193 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Bus Seat Booking</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-light">
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="#">Bus Seat Booking</a>
+      <div>
+        <a class="btn btn-outline-light btn-sm" href="admin.html">Admin</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4">
+    <div class="row mb-3">
+      <div class="col-md-8">
+        <h3>Choose Your Seat</h3>
+      </div>
+      <div class="col-md-4 text-end">
+        <div id="stats" class="fw-bold text-muted"></div>
+      </div>
+    </div>
+
+    <!-- Seats grid -->
+    <div id="seats" class="d-grid gap-3 mb-4" style="grid-template-columns: repeat(8,1fr);"></div>
+
+    <!-- My Bookings Section -->
+    <div class="card p-3 mb-4">
+      <h5>My Bookings</h5>
+      <div class="mb-2">
+        <input type="text" id="myPhone" class="form-control" placeholder="Enter your phone number">
+        <button id="loadMyBookings" class="btn btn-primary btn-sm mt-2">Show My Bookings</button>
+      </div>
+      <div id="myBookings"></div>
+    </div>
+  </main>
+
+  <!-- Booking Modal -->
+  <div class="modal fade" id="bookModal" tabindex="-1">
+    <div class="modal-dialog">
+      <form id="bookForm" class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Book Seat <span id="modalSeatNumber"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="seatNumber" name="seatNumber">
+          <div class="mb-2">
+            <label class="form-label">Name</label>
+            <input required class="form-control" id="name" name="name">
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Age</label>
+            <input type="number" class="form-control" id="age" name="age">
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Gender</label>
+            <select class="form-select" id="gender" name="gender">
+              <option value="">Prefer not to say</option>
+              <option>Male</option>
+              <option>Female</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Email</label>
+            <input type="email" class="form-control" id="email" name="email">
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Phone</label>
+            <input required class="form-control" id="phone" name="phone">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" type="submit">Confirm Booking</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const seatsContainer = document.getElementById('seats');
+    const stats = document.getElementById('stats');
+    const bookModal = new bootstrap.Modal(document.getElementById('bookModal'));
+    const bookForm = document.getElementById('bookForm');
+    const modalSeatNumber = document.getElementById('modalSeatNumber');
+
+    const myPhoneInput = document.getElementById('myPhone');
+    const loadMyBookingsBtn = document.getElementById('loadMyBookings');
+    const myBookingsDiv = document.getElementById('myBookings');
+
+    let seatsData = [];
+
+    // Load seats
+    async function loadSeats() {
+      const res = await fetch('/api/seats');
+      seatsData = await res.json();
+      stats.innerText = `Total: ${seatsData.total} | Booked: ${seatsData.booked} | Available: ${seatsData.available}`;
+
+      seatsContainer.innerHTML = '';
+      seatsData.seats.forEach(seat => {
+        const btn = document.createElement('button');
+        btn.className = 'btn';
+        btn.innerText = seat.number;
+        btn.disabled = seat.booked;
+        btn.classList.add(seat.booked ? 'btn-danger' : 'btn-outline-success');
+        btn.addEventListener('click', () => openBookingModal(seat.number));
+        seatsContainer.appendChild(btn);
+      });
+    }
+
+    function openBookingModal(seatNumber) {
+      document.getElementById('seatNumber').value = seatNumber;
+      modalSeatNumber.innerText = seatNumber;
+      bookForm.reset();
+      bookModal.show();
+    }
+
+    bookForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = Object.fromEntries(new FormData(bookForm).entries());
+      const res = await fetch('/api/book', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(formData)
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert('Seat booked successfully!');
+        bookModal.hide();
+        loadSeats();
+      } else {
+        alert(data.error || 'Booking failed');
+      }
+    });
+
+    // Load My Bookings
+    loadMyBookingsBtn.addEventListener('click', async () => {
+      const phone = myPhoneInput.value.trim();
+      if (!phone) return alert('Enter your phone number');
+
+      const res = await fetch(`/api/my-bookings/${phone}`);
+      const bookings = await res.json();
+      myBookingsDiv.innerHTML = '';
+      if (!bookings.length) {
+        myBookingsDiv.innerHTML = '<div class="text-muted">No bookings yet</div>';
+        return;
+      }
+
+      bookings.forEach(b => {
+        const div = document.createElement('div');
+        div.className = 'd-flex justify-content-between align-items-center border-bottom py-2';
+        div.innerHTML = `
+          <div>
+            <b>Seat ${b.seatNumber}</b> • ${b.name} • ${b.gender || ''} • ${b.email || ''} • ${new Date(b.time).toLocaleString()}
+          </div>
+          <div>
+            <button class="btn btn-sm btn-danger" onclick="cancelMyBooking(${b.seatNumber}, '${phone}')">Cancel</button>
+          </div>
+        `;
+        myBookingsDiv.appendChild(div);
+      });
+    });
+
+    async function cancelMyBooking(seatNumber, phone) {
+      if (!confirm(`Cancel booking for seat ${seatNumber}?`)) return;
+      const res = await fetch('/api/my-cancel', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ seatNumber, phone })
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert('Booking cancelled');
+        loadSeats();
+        loadMyBookingsBtn.click();
+      } else {
+        alert(data.error || 'Failed');
+      }
+    }
+
+    loadSeats();
+  </script>
+</body>
+</html>

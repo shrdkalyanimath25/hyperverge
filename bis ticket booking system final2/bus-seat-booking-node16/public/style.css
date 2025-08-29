@@ -1,0 +1,44 @@
+body {
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  background: #f8f9fa;
+  margin: 0;
+  padding: 0;
+}
+
+#seats {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr); /* 8 seats per row */
+  gap: 12px;
+  max-width: 800px;
+  margin: 20px auto;
+}
+
+#seats .seat {
+  border-radius: 8px;
+  padding: 16px;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  font-weight: 600;
+  font-size: 14px;
+  transition: all 0.3s ease;
+  color: white;
+  box-shadow: 0 3px 6px rgba(0,0,0,0.15);
+}
+
+/* Unbooked = Green */
+#seats .seat:not(.booked) {
+  background: linear-gradient(180deg, #28a745, #218838);
+}
+
+#seats .seat:not(.booked):hover {
+  background: linear-gradient(180deg, #34ce57, #28a745);
+  transform: scale(1.05);
+}
+
+/* Booked = Red */
+#seats .seat.booked {
+  background: linear-gradient(180deg, #dc3545, #b02a37);
+  cursor: not-allowed;
+  opacity: 0.95;
+}

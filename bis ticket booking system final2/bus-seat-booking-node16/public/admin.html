@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Admin Panel - Bus Booking</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background:#f4f6f9; }
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-dark bg-primary">
+    <div class="container-fluid">
+      <span class="navbar-brand mb-0 h1">Admin Panel</span>
+      <a class="btn btn-light btn-sm" href="/">Back to Booking</a>
+    </div>
+  </nav>
+
+  <main class="container py-4">
+    <!-- Login Box -->
+    <div id="loginBox" class="card mx-auto" style="max-width:720px">
+      <div class="card-body">
+        <h3 class="card-title">Admin Login</h3>
+        <form id="loginForm">
+          <div class="mb-2">
+            <input class="form-control" id="username" placeholder="Username" value="admin">
+          </div>
+          <div class="mb-2">
+            <input type="password" class="form-control" id="password" placeholder="Password" value="admin123">
+          </div>
+          <button class="btn btn-primary">Login</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Admin Area -->
+    <div id="adminArea" style="display:none; max-width:900px; margin:20px auto;">
+      <div class="card p-3 mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4>Controls</h4>
+          <div>
+            <button id="resetBtn" class="btn btn-danger btn-sm">Reset All Seats</button>
+            <button id="logoutBtn" class="btn btn-outline-secondary btn-sm">Logout</button>
+          </div>
+        </div>
+        <div id="admStats"></div>
+      </div>
+
+      <div class="card p-3">
+        <h5>Full Booking History</h5>
+        <div id="admHistory" class="mt-2"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const loginForm = document.getElementById('loginForm');
+    const loginBox = document.getElementById('loginBox');
+    const adminArea = document.getElementById('adminArea');
+    const admStats = document.getElementById('admStats');
+    const admHistory = document.getElementById('admHistory');
+    const resetBtn = document.getElementById('resetBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ username, password })
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        loginBox.style.display = 'none';
+        adminArea.style.display = 'block';
+        loadAdmin();
+      } else {
+        alert('Invalid credentials');
+      }
+    });
+
+    logoutBtn.addEventListener('click', () => {
+      adminArea.style.display = 'none';
+      loginBox.style.display = 'block';
+    });
+
+    async function loadAdmin() {
+      // Load seat stats
+      const seatsRes = await fetch('/api/seats');
+      const seatsData = await seatsRes.json();
+
+      // Updated to show Available
+      admStats.innerText = `Total: ${seatsData.total} | Booked: ${seatsData.booked} | Available: ${seatsData.available}`;
+
+      // Load booking history
+      const hres = await fetch('/api/history');
+      const history = await hres.json();
+      admHistory.innerHTML = '';
+      if (!history.length) {
+        admHistory.innerHTML = '<div class="text-muted">No history yet</div>';
+        return;
+      }
+
+      history.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'd-flex justify-content-between align-items-center border-bottom py-2';
+        div.innerHTML = `
+          <div>
+            <b>Seat ${item.seatNumber||'-'}</b> ${item.action === 'cancelled' ? '<span class="text-danger">(Cancelled)</span>':''}<br>
+            ${item.name ? `${item.name} • ${item.gender||''} • ${item.email||''} • ${item.phone||''}` : ''}
+            <br><small class="text-muted">${new Date(item.time).toLocaleString()}</small>
+          </div>
+          <div>
+            ${item.action === 'booked' ? `<button class="btn btn-sm btn-danger" onclick="adminCancel(${item.seatNumber})">Cancel</button>` : ''}
+          </div>
+        `;
+        admHistory.appendChild(div);
+      });
+    }
+
+    async function adminCancel(seatNumber) {
+      if (!confirm('Cancel booking for seat ' + seatNumber + '?')) return;
+      const res = await fetch('/api/cancel', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ seatNumber })
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert('Cancelled');
+        loadAdmin();
+      } else {
+        alert(data.error || 'Failed');
+      }
+    }
+
+    resetBtn.addEventListener('click', async () => {
+      if (!confirm('Reset ALL seats and clear history?')) return;
+      const res = await fetch('/api/admin/reset', { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        alert('All seats reset');
+        window.location.href = '/';
+      } else {
+        alert('Reset failed');
+      }
+    });
+  </script>
+</body>
+</html>
